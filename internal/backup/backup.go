@@ -19,19 +19,23 @@ func (svc *Service) Backup(ctx context.Context) error {
 	dbalias := svc.alias
 	db := svc.db
 	opts := svc.opts
-	backupDir := svc.backupDir
+	dbBackupDir := svc.backupDir
 
 	if opts.Timeout < 0 {
 		return fmt.Errorf("timeout value cannot be negative")
 	}
 
 	if db.Engine == "postgres" {
-		filename, err := generateFileName(dbalias, opts.Format)
+		file, err := generateFilePath(opts.Format)
 		if err != nil {
-			return fmt.Errorf("generate filename: %w", err)
+			return fmt.Errorf("generate filepath: %w", err)
 		}
 
-		backupPath := filepath.Join(backupDir, filename)
+		backupDataPath := filepath.Join(dbBackupDir, file)
+		backupInstancePath := filepath.Dir(backupDataPath)
+		if err := os.MkdirAll(backupInstancePath, 0755); err != nil {
+			return fmt.Errorf("make backup directory '%s': %w", backupInstancePath, err)
+		}
 
 		args := []string{
 			"-h", db.Host,
@@ -57,7 +61,7 @@ func (svc *Service) Backup(ctx context.Context) error {
 		}
 
 		if opts.Format == "directory" {
-			tempDir, err := os.MkdirTemp(backupDir, ".tempBackup-*_"+filename)
+			tempDir, err := os.MkdirTemp(backupInstancePath, ".temp_backup-*")
 			if err != nil {
 				return err
 			}
@@ -76,7 +80,7 @@ func (svc *Service) Backup(ctx context.Context) error {
 
 			if opts.Compression {
 				err := utils.Compress(
-					backupPath+".tar.gz",
+					backupDataPath+".tar.gz",
 					func(w io.Writer) error {
 						return utils.Archive(tempDir, w)
 					},
@@ -86,7 +90,7 @@ func (svc *Service) Backup(ctx context.Context) error {
 					cleanupTemp = false
 
 					// preserve temp directory backup source if compression fails
-					recoveryPath := backupPath + ".uncompressed"
+					recoveryPath := backupDataPath + ".uncompressed"
 					if preserveErr := os.Rename(tempDir, recoveryPath); preserveErr != nil {
 						return fmt.Errorf("compress backup: %w: preserve backup source: %w - source retained at %s", err, preserveErr, tempDir)
 					}
@@ -98,7 +102,7 @@ func (svc *Service) Backup(ctx context.Context) error {
 					)
 				}
 			} else {
-				if err := os.Rename(tempDir, backupPath); err != nil {
+				if err := os.Rename(tempDir, backupDataPath); err != nil {
 					cleanupTemp = false
 					return fmt.Errorf("commit directory backup: %w"+" - source retained at %s", err, tempDir)
 				}
@@ -107,11 +111,11 @@ func (svc *Service) Backup(ctx context.Context) error {
 		} else {
 			write := utils.WriteAtomicFile
 			if opts.Compression {
-				backupPath += ".gz"
+				backupDataPath += ".gz"
 				write = utils.Compress
 			}
 
-			if err := write(backupPath, dump); err != nil {
+			if err := write(backupDataPath, dump); err != nil {
 				return fmt.Errorf("backup database '%s': %w", dbalias, err)
 			}
 		}
@@ -124,7 +128,7 @@ func (svc *Service) Backup(ctx context.Context) error {
 	return fmt.Errorf("unsupported database: %s ('%s')", db.Engine, dbalias)
 }
 
-func generateFileName(alias string, format string) (string, error) {
+func generateFilePath(format string) (string, error) {
 	timestamp := time.Now().UTC().Format("2006-01-02T15-04-05Z")
 
 	extensions := map[string]string{
@@ -142,8 +146,10 @@ func generateFileName(alias string, format string) (string, error) {
 	// append a 6 character hex string to differentiate backups created in same second
 	var suffix [3]byte
 	_, _ = rand.Read(suffix[:])
+	backupID := hex.EncodeToString(suffix[:])
+	parentDir := timestamp+"_"+backupID
+	filename := "backup"+ext
+	path := filepath.Join(parentDir, filename)
 
-	filename := fmt.Sprintf("%s_%s_%s%s", alias, timestamp, hex.EncodeToString(suffix[:]), ext)
-
-	return filename, nil
+	return path, nil
 }

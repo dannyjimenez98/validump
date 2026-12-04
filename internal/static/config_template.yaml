@@ -1,6 +1,6 @@
-# By default, database backups will be located in <user-home>/validump/backups
+# By default, database backups will be located in <user-home>/validump/<dbalias>
 # Uncomment the line below to specify a custom location.
-# backup_dir: /path/to/validump/backups
+# backup_dir: /path/to/validump/dbalias
 
 databases:
   # Edit "dbalias" to how you want to name your first database configuration
