@@ -1,7 +1,7 @@
 package config
 
 type Config struct {
-	BackupDir string              `mapstructure:"backup_dir"`
+	BackupRootDir string          `mapstructure:"backup_dir"`
 	Databases map[string]DBConfig `mapstructure:"databases"`
 }
 

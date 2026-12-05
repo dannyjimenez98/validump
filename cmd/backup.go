@@ -21,16 +21,17 @@ func newBackupCmd(cfg *App) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dbalias := args[0]
 
-			backupDir := cfg.ViperConfig.GetString("backup_dir")
-			if backupDir == "" {
+			backupRootDir := cfg.ViperConfig.GetString("backup_dir")
+			if backupRootDir == "" {
 				home, err := os.UserHomeDir()
 				if err != nil {
 					return fmt.Errorf("get user home directory: %w", err)
 				}
-				backupDir = filepath.Join(home, "validump", dbalias)
+				backupRootDir = filepath.Join(home, "validump")
 			}
 
-			if err := os.MkdirAll(backupDir, 0700); err != nil {
+			dbBackupDir := filepath.Join(backupRootDir, dbalias)
+			if err := os.MkdirAll(dbBackupDir, 0700); err != nil {
 				return fmt.Errorf("create backups directory for database '%s': %w", dbalias, err)
 			}
 
@@ -39,7 +40,7 @@ func newBackupCmd(cfg *App) *cobra.Command {
 				return fmt.Errorf("get config for database '%s': %w", dbalias, err)
 			}
 
-			svc := backup.NewService(dbalias, dbCfg, backupDir, opts)
+			svc := backup.NewService(dbalias, dbCfg, dbBackupDir, opts)
 
 			return svc.Backup(cmd.Context())
 		},

@@ -19,7 +19,7 @@ func (svc *Service) Backup(ctx context.Context) error {
 	dbalias := svc.alias
 	db := svc.db
 	opts := svc.opts
-	dbBackupDir := svc.backupDir
+	dbBackupDir := svc.dbBackupDir
 
 	if opts.Timeout < 0 {
 		return fmt.Errorf("timeout value cannot be negative")
@@ -32,9 +32,9 @@ func (svc *Service) Backup(ctx context.Context) error {
 		}
 
 		backupDataPath := filepath.Join(dbBackupDir, file)
-		backupInstancePath := filepath.Dir(backupDataPath)
-		if err := os.MkdirAll(backupInstancePath, 0755); err != nil {
-			return fmt.Errorf("make backup directory '%s': %w", backupInstancePath, err)
+		backupInstanceDir := filepath.Dir(backupDataPath)
+		if err := os.MkdirAll(backupInstanceDir, 0755); err != nil {
+			return fmt.Errorf("make backup directory '%s': %w", backupInstanceDir, err)
 		}
 
 		args := []string{
@@ -61,18 +61,18 @@ func (svc *Service) Backup(ctx context.Context) error {
 		}
 
 		if opts.Format == "directory" {
-			tempDir, err := os.MkdirTemp(backupInstancePath, ".temp_backup-*")
+			tempBackupDir, err := os.MkdirTemp(backupInstanceDir, ".temp_backup-*")
 			if err != nil {
 				return err
 			}
 			cleanupTemp := true
 			defer func() {
 				if cleanupTemp {
-					os.RemoveAll(tempDir)
+					os.RemoveAll(tempBackupDir)
 				}
 			}()
 
-			args = append(args, "-f", tempDir)
+			args = append(args, "-f", tempBackupDir)
 
 			if err := dump(io.Discard); err != nil {
 				return err
@@ -82,7 +82,7 @@ func (svc *Service) Backup(ctx context.Context) error {
 				err := utils.Compress(
 					backupDataPath+".tar.gz",
 					func(w io.Writer) error {
-						return utils.Archive(tempDir, w)
+						return utils.Archive(tempBackupDir, w)
 					},
 				)
 				if err != nil {
@@ -91,8 +91,8 @@ func (svc *Service) Backup(ctx context.Context) error {
 
 					// preserve temp directory backup source if compression fails
 					recoveryPath := backupDataPath + ".uncompressed"
-					if preserveErr := os.Rename(tempDir, recoveryPath); preserveErr != nil {
-						return fmt.Errorf("compress backup: %w: preserve backup source: %w - source retained at %s", err, preserveErr, tempDir)
+					if preserveErr := os.Rename(tempBackupDir, recoveryPath); preserveErr != nil {
+						return fmt.Errorf("compress backup: %w: preserve backup source: %w - source retained at %s", err, preserveErr, tempBackupDir)
 					}
 
 					return fmt.Errorf(
@@ -102,9 +102,9 @@ func (svc *Service) Backup(ctx context.Context) error {
 					)
 				}
 			} else {
-				if err := os.Rename(tempDir, backupDataPath); err != nil {
+				if err := os.Rename(tempBackupDir, backupDataPath); err != nil {
 					cleanupTemp = false
-					return fmt.Errorf("commit directory backup: %w"+" - source retained at %s", err, tempDir)
+					return fmt.Errorf("commit directory backup: %w"+" - source retained at %s", err, tempBackupDir)
 				}
 			}
 

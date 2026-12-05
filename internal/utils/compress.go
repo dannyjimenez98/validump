@@ -6,8 +6,8 @@ import (
 	"io"
 )
 
-func Compress(dest string, write func(io.Writer) error) error {
-	return WriteAtomicFile(dest, func(w io.Writer) error {
+func Compress(backupDataDest string, write func(io.Writer) error) error {
+	return WriteAtomicFile(backupDataDest, func(w io.Writer) error {
 		zw := gzip.NewWriter(w)
 		writeErr := write(zw)
 		closeErr := zw.Close()
