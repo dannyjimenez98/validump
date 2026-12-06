@@ -13,17 +13,17 @@ type Options struct {
 }
 
 type Service struct {
-	alias     string
-	db        config.DBConfig
+	alias       string
+	db          config.DBConfig
 	dbBackupDir string
-	opts      Options
+	opts        Options
 }
 
 func NewService(alias string, cfg config.DBConfig, dbBackupDir string, opts Options) *Service {
 	return &Service{
-		alias:     alias,
-		db:        cfg,
+		alias:       alias,
+		db:          cfg,
 		dbBackupDir: dbBackupDir,
-		opts:      opts,
+		opts:        opts,
 	}
 }
