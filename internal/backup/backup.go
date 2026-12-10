@@ -175,6 +175,7 @@ func (svc *Service) Backup(ctx context.Context) (resultErr error) {
 // generateBackupDataRelPath returns the backup data path relative to the database backup directory.
 func generateBackupDataRelPath(backupID string, timestamp time.Time, format string) (string, error) {
 	creationTimestamp := timestamp.Format("2006-01-02T15-04-05Z")
+	// creationTimestamp := strings.Replace(timestamp.Format("2006-01-02T15-04-05.000Z"), ".", "-", 1)
 	extensions := map[string]string{
 		"plain":     ".sql",
 		"custom":    ".dump",
