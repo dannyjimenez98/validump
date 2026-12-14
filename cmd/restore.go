@@ -52,7 +52,7 @@ func newRestoreCmd(cfg *App) *cobra.Command {
 				return fmt.Errorf("get config for database '%s': %w", dbalias, err)
 			}
 
-			var backupInstanceDir string
+			var backupDataFile string
 
 			switch {
 			case len(args) == 2:
@@ -63,21 +63,20 @@ func newRestoreCmd(cfg *App) *cobra.Command {
 					}
 					return fmt.Errorf("invalid path passed in argument: %s does not exists", pathArg)
 				}
-				backupInstanceDir = pathArg
+				backupDataFile = pathArg
 			case cmd.Flags().Changed("latest"):
-				backupInstanceDir, err = restore.FindLatestBackup(dbBackupDir)
+				backupDataFile, err = restore.FindLatestBackup(dbBackupDir)
 				if err != nil {
 					return err
 				}
 			case cmd.Flags().Changed("id"):
-				backupInstanceDir, err = restore.FindBackupByID(backupID, dbBackupDir)
+				backupDataFile, err = restore.FindBackupByID(backupID, dbBackupDir)
 				if err != nil {
 					return err
 				}
 			}
 
-			fmt.Println("backup instance path: ", backupInstanceDir)
-			svc := restore.NewService(dbalias, dbCfg, backupInstanceDir, opts)
+			svc := restore.NewService(dbalias, dbCfg, backupDataFile, opts)
 
 			return svc.Restore(cmd.Context())
 		},
@@ -141,7 +140,7 @@ func validateRestoreCmd(cmd *cobra.Command, args []string) error {
 	}
 
 	if selectors != 1 {
-		return fmt.Errorf("exactly one selector must be specified: [ filepath | --id <backupID> | --latest ]")
+		return fmt.Errorf("exactly one selector must be specified: { filepath | --id <backupID> | --latest }")
 	}
 
 	return nil

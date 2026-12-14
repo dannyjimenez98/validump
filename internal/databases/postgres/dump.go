@@ -16,7 +16,6 @@ func Dump(ctx context.Context, args []string, w io.Writer) error {
 			"install PostgreSQL client tools or add their bin directory to PATH")
 	}
 
-	// cmd := exec.Command(pgDumpPath, args...)
 	cmd := exec.CommandContext(ctx, pgDumpPath, args...)
 	cmd.Stdout = w
 	cmd.Stderr = os.Stderr

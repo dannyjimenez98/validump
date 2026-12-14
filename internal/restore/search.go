@@ -36,7 +36,7 @@ func FindBackupByID(backupID string, dbBackupDir string) (string, error) {
 			return "", fmt.Errorf("verify backup file: %w", err)
 		}
 
-		return backupInstanceDir, nil
+		return getFilename(backupInfo), nil
 	default:
 		return "", fmt.Errorf("multiple instances of backupID '%s': %v", backupID, matches)
 	}
@@ -114,7 +114,7 @@ func FindLatestBackup(dbBackupDir string) (string, error) {
 		return strings.Compare(filepath.Base(a.dirName), filepath.Base(b.dirName))
 	})
 
-	return group[0].dirName, nil
+	return getFilename(group[0].manifest), nil
 }
 
 func ReadManifest(backupInstanceDir string) (*backup.Manifest, error) {
@@ -190,4 +190,18 @@ func VerifyBackup(backupInstanceDir string, backup *backup.Manifest) error {
 	}
 
 	return nil
+}
+
+func getFilename(backup *backup.Manifest) string {
+	// There should only be one backup per instance directory,
+	// so each file in a valid uncompressed directory backup will return
+	// the same directory path.
+	file := backup.Files[0]
+
+	base := file.RelativePath
+	if backup.Format == "directory" && !backup.IsCompressed {
+		base = filepath.Dir(file.RelativePath)
+	}
+
+	return filepath.Join(backup.BackupInstanceDir, base)
 }
