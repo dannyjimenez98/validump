@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 )
 
-func Restore(ctx context.Context, executable string, args []string) error {
+func Restore(ctx context.Context, executable string, args []string, r io.Reader) error {
 	cmdPath, err := exec.LookPath(executable)
 	if err != nil {
 		return fmt.Errorf("'%s' not found in $PATH:"+
@@ -16,6 +17,7 @@ func Restore(ctx context.Context, executable string, args []string) error {
 	}
 
 	cmd := exec.CommandContext(ctx, cmdPath, args...)
+	cmd.Stdin = r
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 

@@ -4,8 +4,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +16,45 @@ import (
 
 	"github.com/dannyjimenez98/validump/internal/backup"
 )
+
+func pathExists(path string) (bool, error) {
+	_, err := os.Stat(path)
+
+	if err == nil {
+		return true, nil
+	}
+
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+
+	return false, err
+}
+
+func FindBackupByPath(path string) error {
+	if exists, err := pathExists(path); !exists {
+		if err != nil {
+			return fmt.Errorf("check path to backup: %w", err)
+		}
+		return fmt.Errorf("invalid path passed in argument: %s does not exists", path)
+	}
+
+	backupInstanceDir := filepath.Dir(path)
+	backup, err := ReadManifest(backupInstanceDir)
+	if err != nil {
+		return fmt.Errorf("read manifest: %w", err)
+	}
+
+	if err := VerifyBackup(backupInstanceDir, backup); err != nil {
+		return fmt.Errorf("verify backup: %w", err)
+	}
+
+	if path != getFilename(backupInstanceDir, backup) {
+		return fmt.Errorf("provided path from argument does not match the path in the manifest")
+	}
+
+	return nil
+}
 
 func FindBackupByID(backupID string, dbBackupDir string) (string, error) {
 	pattern := filepath.Join(dbBackupDir, "*_"+backupID)
@@ -36,7 +77,7 @@ func FindBackupByID(backupID string, dbBackupDir string) (string, error) {
 			return "", fmt.Errorf("verify backup file: %w", err)
 		}
 
-		return getFilename(backupInfo), nil
+		return getFilename(backupInstanceDir, backupInfo), nil
 	default:
 		return "", fmt.Errorf("multiple instances of backupID '%s': %v", backupID, matches)
 	}
@@ -114,7 +155,7 @@ func FindLatestBackup(dbBackupDir string) (string, error) {
 		return strings.Compare(filepath.Base(a.dirName), filepath.Base(b.dirName))
 	})
 
-	return getFilename(group[0].manifest), nil
+	return getFilename(group[0].dirName, group[0].manifest), nil
 }
 
 func ReadManifest(backupInstanceDir string) (*backup.Manifest, error) {
@@ -192,7 +233,7 @@ func VerifyBackup(backupInstanceDir string, backup *backup.Manifest) error {
 	return nil
 }
 
-func getFilename(backup *backup.Manifest) string {
+func getFilename(backupInstanceDir string, backup *backup.Manifest) string {
 	// There should only be one backup per instance directory,
 	// so each file in a valid uncompressed directory backup will return
 	// the same directory path.
@@ -203,5 +244,5 @@ func getFilename(backup *backup.Manifest) string {
 		base = filepath.Dir(file.RelativePath)
 	}
 
-	return filepath.Join(backup.BackupInstanceDir, base)
+	return filepath.Join(backupInstanceDir, base)
 }

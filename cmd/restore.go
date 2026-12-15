@@ -1,9 +1,7 @@
 package cmd
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,6 +23,7 @@ func newRestoreCmd(cfg *App) *cobra.Command {
 		Use:   "restore <dbalias> [backupFile]",
 		Short: "Restore a database backup",
 		Long:  ``,
+		Args:  cobra.RangeArgs(1, 2),
 		PreRunE: func(cmd *cobra.Command, args []string) error {
 			dbalias = args[0]
 			if !cfg.ViperConfig.IsSet("databases." + dbalias) {
@@ -43,10 +42,6 @@ func newRestoreCmd(cfg *App) *cobra.Command {
 			}
 
 			dbBackupDir := filepath.Join(backupRootDir, dbalias)
-			if exists, _ := pathExists(dbBackupDir); !exists {
-				return fmt.Errorf("'%s' backup directory not found: path does not exist: %s", dbalias, dbBackupDir)
-			}
-
 			dbCfg, err := config.LoadDB(cfg.ViperConfig, dbalias)
 			if err != nil {
 				return fmt.Errorf("get config for database '%s': %w", dbalias, err)
@@ -56,15 +51,11 @@ func newRestoreCmd(cfg *App) *cobra.Command {
 
 			switch {
 			case len(args) == 2:
-				pathArg := args[1]
-				if exists, err := pathExists(pathArg); !exists {
-					if err != nil {
-						return fmt.Errorf("check path to backup: %w", err)
-					}
-					return fmt.Errorf("invalid path passed in argument: %s does not exists", pathArg)
+				backupDataFile = filepath.Clean(args[1])
+				if err := restore.FindBackupByPath(backupDataFile); err != nil {
+					return err
 				}
-				backupDataFile = pathArg
-			case cmd.Flags().Changed("latest"):
+			case latest:
 				backupDataFile, err = restore.FindLatestBackup(dbBackupDir)
 				if err != nil {
 					return err
@@ -76,7 +67,11 @@ func newRestoreCmd(cfg *App) *cobra.Command {
 				}
 			}
 
-			svc := restore.NewService(dbalias, dbCfg, backupDataFile, opts)
+			manifest, err := restore.ReadManifest(filepath.Dir(backupDataFile))
+			if err != nil {
+				return fmt.Errorf("read manifest: %w", err)
+			}
+			svc := restore.NewService(dbalias, dbCfg, backupDataFile, manifest, opts)
 
 			return svc.Restore(cmd.Context())
 		},
@@ -87,20 +82,6 @@ func newRestoreCmd(cfg *App) *cobra.Command {
 	restoreCmd.Flags().StringVar(&backupID, "id", "", "restore backup file by its backup ID")
 
 	return restoreCmd
-}
-
-func pathExists(path string) (bool, error) {
-	_, err := os.Stat(path)
-
-	if err == nil {
-		return true, nil
-	}
-
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-
-	return false, err
 }
 
 func validateRestoreCmd(cmd *cobra.Command, args []string) error {
