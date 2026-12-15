@@ -22,9 +22,9 @@ var initCmd = &cobra.Command{
 	~/.config/validump/validump.yaml (Mac, Linux) or %APPDATA%\validump\validump.yaml (Windows).
 
 	The configuration specifies the alias for the database (initially set as "db-alias"),
-	as well as the database engine, connection variables, and the filepath specifying where
-	the directory that will contain the backup files for each database will be located
-	(default: "~/validump/backups").
+	as well as the database engine, connection variables, and the shared backup root
+	(default: "~/validump"). Each database's backups are stored in a subdirectory
+	named after its database alias.
 	
 	Edit validump.yaml to match your database settings. Existing configuration
 	files are never overwritten.`,

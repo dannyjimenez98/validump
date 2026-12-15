@@ -14,12 +14,12 @@ import (
 func Archive(srcDir string, w io.Writer) error {
 	tw := tar.NewWriter(w)
 
-	walkErr := filepath.WalkDir(srcDir, func(path string, d fs.DirEntry, err error) error {
+	walkErr := filepath.WalkDir(srcDir, func(entryPath string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 
-		if path == srcDir {
+		if entryPath == srcDir {
 			return nil
 		}
 
@@ -29,7 +29,7 @@ func Archive(srcDir string, w io.Writer) error {
 		}
 
 		if !info.IsDir() && !info.Mode().IsRegular() {
-			return fmt.Errorf("unsupported file: %s", path)
+			return fmt.Errorf("unsupported file: %s", entryPath)
 		}
 
 		// create header from file metadata
@@ -40,7 +40,7 @@ func Archive(srcDir string, w io.Writer) error {
 
 		// store the header name as the relative path
 		// and normalize slashes for cross-platform compatibility
-		relativePath, err := filepath.Rel(srcDir, path)
+		relativePath, err := filepath.Rel(srcDir, entryPath)
 		if err != nil {
 			return err
 		}
@@ -56,7 +56,7 @@ func Archive(srcDir string, w io.Writer) error {
 			return nil
 		}
 
-		file, err := os.Open(path)
+		file, err := os.Open(entryPath)
 		if err != nil {
 			return err
 		}

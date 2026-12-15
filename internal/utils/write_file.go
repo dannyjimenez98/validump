@@ -9,28 +9,28 @@ import (
 )
 
 // WriteAtomicFile creates a complete backup file without overwriting an existing file.
-// Data is written to a temporary file at the dest before being moved to a permanent
-// location at dest.
-func WriteAtomicFile(dest string, write func(io.Writer) error) error {
-	temp, err := os.CreateTemp(filepath.Dir(dest), "."+filepath.Base(dest)+".*.temp")
+// Data is written to a temporary file in the same directory as backupDataDest
+// before being committed at backupDataDest.
+func WriteAtomicFile(backupDataDest string, write func(io.Writer) error) error {
+	tempFile, err := os.CreateTemp(filepath.Dir(backupDataDest), "."+filepath.Base(backupDataDest)+".*.temp")
 	if err != nil {
 		return fmt.Errorf("create temporary backup location: %w", err)
 	}
 	closed := false
 	defer func() {
 		if !closed {
-			temp.Close()
+			tempFile.Close()
 		}
 
-		os.Remove(temp.Name())
+		os.Remove(tempFile.Name())
 	}()
 
-	if err := write(temp); err != nil {
+	if err := write(tempFile); err != nil {
 		return fmt.Errorf("write backup file: %w", err)
 	}
 
-	syncErr := temp.Sync()
-	closeErr := temp.Close()
+	syncErr := tempFile.Sync()
+	closeErr := tempFile.Close()
 	closed = true
 
 	if err := errors.Join(syncErr, closeErr); err != nil {
@@ -39,7 +39,7 @@ func WriteAtomicFile(dest string, write func(io.Writer) error) error {
 
 	// rename using Link instead of Rename because Link fails if new path already exists
 	// not compatible with exFAT
-	if err := os.Link(temp.Name(), dest); err != nil {
+	if err := os.Link(tempFile.Name(), backupDataDest); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return fmt.Errorf("destination already exists: %w", err)
 		}
@@ -47,13 +47,13 @@ func WriteAtomicFile(dest string, write func(io.Writer) error) error {
 		return fmt.Errorf("commit backup: %w", err)
 	}
 
-	dir, err := os.Open(filepath.Dir(dest))
+	parentDirFile, err := os.Open(filepath.Dir(backupDataDest))
 	if err != nil {
 		return fmt.Errorf("backup committed, open parent directory: %w", err)
 	}
 
-	syncErr = dir.Sync()
-	closeErr = dir.Close()
+	syncErr = parentDirFile.Sync()
+	closeErr = parentDirFile.Close()
 
 	if err := errors.Join(syncErr, closeErr); err != nil {
 		return fmt.Errorf("backup committed, sync parent directory: %w", err)
